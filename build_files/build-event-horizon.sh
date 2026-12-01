@@ -7,10 +7,10 @@
 # (MIT). The earlier C++/Meson repository (Event-Horizon-Shell) is gone; the
 # Zig tree replaced it.
 #
-# event-horizon.ref says which Event Horizon to build: `release` (the newest
-# upstream release tag, so the daily build picks up each release within a
-# day and the in-app Updates page can install it as an image update), or a
-# tag or commit to pin one. The tag and commit actually built are recorded
+# event-horizon.ref says which Event Horizon to build: `main` (upstream's
+# newest code, the default: the daily build picks up every fix within a day
+# and the in-app Updates page offers each newer commit as an image update),
+# `release` (the newest release tag), or a tag or commit to pin one. The tag and commit actually built are recorded
 # in /usr/share/bazzite-horizon/event-horizon.ref (`ujust horizon-info`).
 #
 # Upstream's build.sh auto-detects the build CPU's x86-64 level, which would
@@ -275,6 +275,16 @@ git apply /ctx/patches/eh-updater-image-systems.patch
 git apply --check /ctx/patches/eh-updater-git-cafe.patch
 git apply /ctx/patches/eh-updater-git-cafe.patch
 echo "horizon-forge: Updates page checks git.cafe release tags"
+# Follow main: the build records the upstream commit it was made from, and
+# the Updates page offers every newer commit on git.cafe's main, not only
+# tagged releases (eh-updater-follow-main.patch, which also adds the source
+# updater that veyl-os uses on Arch).
+git apply --check /ctx/patches/eh-updater-follow-main.patch
+git apply /ctx/patches/eh-updater-follow-main.patch
+printf 'pub const commit: []const u8 = "%s";\n' "${EH_COMMIT}" >> src/ux/settings2/build_source.zig
+sed -i '/^pub const commit: \[\]const u8 = "";$/d' src/ux/settings2/build_source.zig
+grep -qx "pub const commit: \[\]const u8 = \"${EH_COMMIT}\";" src/ux/settings2/build_source.zig
+echo "horizon-forge: Updates page follows main (built from ${EH_COMMIT})"
 echo "horizon-forge: Updates page installs on image systems with pkexec rpm-ostree upgrade"
 
 # Compiler errors as GitHub annotations, so they show on the run page.

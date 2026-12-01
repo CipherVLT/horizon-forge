@@ -1,0 +1,225 @@
+diff --git a/src/ux/settings2/build_source.zig b/src/ux/settings2/build_source.zig
+new file mode 100644
+index 0000000..d3956f5
+--- /dev/null
++++ b/src/ux/settings2/build_source.zig
+@@ -0,0 +1,5 @@
++//! The upstream commit this build was made from. Builds that track upstream
++//! main (horizon-forge, veyl-os) write it before compiling, and the Updates
++//! page then offers every newer commit on main, not only tagged releases.
++//! Empty: compare release tags only.
++pub const commit: []const u8 = "";
+diff --git a/src/ux/settings2/updater_service.zig b/src/ux/settings2/updater_service.zig
+index 7569e73..1a87fce 100644
+--- a/src/ux/settings2/updater_service.zig
++++ b/src/ux/settings2/updater_service.zig
+@@ -33,6 +33,7 @@ const linux = std.os.linux;
+ const c = @import("c_pthread");
+ const bing = @import("../../services/bing.zig");
+ const version = @import("../../version.zig");
++const build_source = @import("build_source.zig");
+ 
+ /// Event Horizon moved from GitHub to git.cafe, which has no release API.
+ /// The check reads the repository's tags instead, over git's own HTTP
+@@ -64,6 +65,9 @@ pub const PackageKind = enum {
+     rpm,
+     /// An ostree system: Event Horizon ships inside the system image.
+     image,
++    /// A source install with an updater script at `source_updater_rel`
++    /// under $HOME: it fetches, builds and installs (pkexec) by itself.
++    source,
+ 
+     /// The word the page's footer and status text use.
+     pub fn label(self: PackageKind) []const u8 {
+@@ -72,6 +76,7 @@ pub const PackageKind = enum {
+             .deb => "Debian package (.deb)",
+             .rpm => "RPM package (.rpm)",
+             .image => "System image (rpm-ostree)",
++            .source => "Source build (~/.local/bin/event-horizon-update)",
+         };
+     }
+ 
+@@ -81,6 +86,7 @@ pub const PackageKind = enum {
+             .deb => "apt",
+             .rpm => "dnf",
+             .image => "rpm-ostree",
++            .source => "source",
+         };
+     }
+ };
+@@ -185,6 +191,15 @@ pub fn packageKindFromOsRelease(text: []const u8) PackageKind {
+     return .deb;
+ }
+ 
++/// A source install's updater: fetch git.cafe's main, build, install with
++/// pkexec. When it exists the Updates page uses it instead of packages.
++pub const source_updater_rel = ".local/bin/event-horizon-update";
++
++pub fn sourceUpdaterPath(buf: []u8) ?[]const u8 {
++    const home = std.c.getenv("HOME") orelse return null;
++    return std.fmt.bufPrint(buf, "{s}/{s}", .{ std.mem.span(home), source_updater_rel }) catch null;
++}
++
+ /// Read `/etc/os-release` (falling back to `/usr/lib/os-release`) and map it.
+ /// A booted ostree system (`/run/ostree-booted`) updates as an image.
+ pub fn detectKind(io: std.Io, alloc: std.mem.Allocator) PackageKind {
+@@ -193,6 +208,13 @@ pub fn detectKind(io: std.Io, alloc: std.mem.Allocator) PackageKind {
+         alloc.free(marker);
+         return .image;
+     } else |_| {}
++    var pbuf: [path_cap]u8 = undefined;
++    if (sourceUpdaterPath(&pbuf)) |script| {
++        if (cwd.readFileAlloc(io, script, alloc, .limited(1 << 20))) |text| {
++            alloc.free(text);
++            return .source;
++        } else |_| {}
++    }
+     const paths = [_][]const u8{ "/etc/os-release", "/usr/lib/os-release" };
+     for (paths) |p| {
+         if (cwd.readFileAlloc(io, p, alloc, .limited(1 << 16))) |text| {
+@@ -252,6 +274,25 @@ fn textField(v: std.json.Value, key: []const u8) []const u8 {
+     return f.string;
+ }
+ 
++/// The commit `refs/heads/main` points at in a git ref advertisement.
++pub fn mainCommit(adv: []const u8) ?[]const u8 {
++    const needle = " refs/heads/main";
++    var from: usize = 0;
++    while (std.mem.indexOfPos(u8, adv, from, needle)) |at| {
++        from = at + needle.len;
++        const end = at + needle.len;
++        if (end < adv.len and adv[end] != '\n' and adv[end] != 0) continue;
++        if (at < 40) continue;
++        const sha = adv[at - 40 .. at];
++        var ok = true;
++        for (sha) |ch| {
++            if (!std.ascii.isHex(ch)) ok = false;
++        }
++        if (ok) return sha;
++    }
++    return null;
++}
++
+ /// The highest release tag in a git ref advertisement
+ /// (`info/refs?service=git-upload-pack`): pkt-lines of `<sha> refs/tags/<tag>`,
+ /// peeled tags ending in `^{}`. Only plain x.y.z tags count as releases.
+@@ -371,6 +412,11 @@ pub fn installArgv(kind: PackageKind, path: []const u8, buf: *[8][]const u8) []c
+             buf[4] = path;
+             return buf[0..5];
+         },
++        .source => {
++            // The updater script asks for pkexec itself, for the install.
++            buf[0] = path;
++            return buf[0..1];
++        },
+         .image => {
+             // Stage the newest system image; it applies at the next boot.
+             buf[0] = "pkexec";
+@@ -703,7 +749,21 @@ pub const Service = struct {
+ 
+         r.ok = true;
+         r.has_update = isNewer(version.string, tag);
+-        if (r.has_update and !r.has_asset and pkg != .image) {
++        // Builds that know their upstream commit follow main: any newer
++        // commit there is an update, tagged or not.
++        if (build_source.commit.len == 40) {
++            if (mainCommit(body)) |head| {
++                const built = build_source.commit;
++                r.has_update = !std.mem.eql(u8, head, built);
++                if (r.has_update) {
++                    var lb: [version_cap]u8 = undefined;
++                    setMsg(&r.latest, &r.latest_len, std.fmt.bufPrint(&lb, "main {s}", .{head[0..7]}) catch tag);
++                    const more: []const u8 = std.fmt.bufPrint(&nb, "New commits on Event Horizon's main branch since this build ({s} -> {s}). Open releases shows them on git.cafe.", .{ built[0..7], head[0..7] }) catch "";
++                    setMsg(&r.notes, &r.notes_len, more);
++                }
++            }
++        }
++        if (r.has_update and !r.has_asset and pkg != .image and pkg != .source) {
+             // A newer tag with no package for this distro is still "no
+             // update we can apply", and saying so is better than a download
+             // button that fails.
+@@ -1080,6 +1140,25 @@ test "updater-service: image systems stage with rpm-ostree and spot no-op upgrad
+     try t.expect(got.asset == null);
+ }
+ 
++test "updater-service: main's commit from a git ref advertisement" {
++    const t = std.testing;
++    const adv = "001e# service=git-upload-pack\n0000" ++
++        "0155" ++ "3c536b3d87a38597b44ad83c05d1abb0c6203ebf HEAD\x00multi_ack symref=HEAD:refs/heads/main\n" ++
++        "0048e8003e9c9927f37dd4b4aa0bf968b6e59fc1ca8c refs/heads/main-old-copy\n" ++
++        "003f3c536b3d87a38597b44ad83c05d1abb0c6203ebf refs/heads/main\n" ++
++        "003f5322cf7254209a71ade6a950dfda9d45b94be1a7 refs/tags/0.1.7\n0000";
++    try t.expectEqualStrings("3c536b3d87a38597b44ad83c05d1abb0c6203ebf", mainCommit(adv).?);
++    try t.expect(mainCommit("0000") == null);
++}
++
++test "updater-service: a source install runs its updater script" {
++    const t = std.testing;
++    var buf: [8][]const u8 = undefined;
++    const argv = installArgv(.source, "/home/u/.local/bin/event-horizon-update", &buf);
++    try t.expectEqual(@as(usize, 1), argv.len);
++    try t.expectEqualStrings("/home/u/.local/bin/event-horizon-update", argv[0]);
++}
++
+ test "updater-service: latest release tag from a git ref advertisement" {
+     const t = std.testing;
+     const adv = "001e# service=git-upload-pack\n0000" ++
+diff --git a/src/ux/settings2/updater_tab.zig b/src/ux/settings2/updater_tab.zig
+index abae464..163a593 100644
+--- a/src/ux/settings2/updater_tab.zig
++++ b/src/ux/settings2/updater_tab.zig
+@@ -417,10 +417,13 @@ pub const Page = struct {
+         self.total = self.asset_size;
+     }
+ 
+-    /// Image systems: there is no package to download; stage the newest
+-    /// system image straight away (`pkexec rpm-ostree upgrade`).
++    /// Image systems and source installs have no package to download:
++    /// stage the newest system image (`pkexec rpm-ostree upgrade`) or run
++    /// the source updater (build, then install with pkexec) straight away.
+     fn startImageUpdate(self: *Page) void {
+-        if (!self.svc.installAsync(.image, "")) return;
++        var pbuf: [512]u8 = undefined;
++        const path: []const u8 = if (self.kind == .source) (updater.sourceUpdaterPath(&pbuf) orelse return) else "";
++        if (!self.svc.installAsync(self.kind, path)) return;
+         self.state = .installing;
+         self.err_len = 0;
+     }
+@@ -439,7 +442,7 @@ pub const Page = struct {
+                 return .repaint;
+             },
+             .available => {
+-                if (self.kind == .image) {
++                if (self.kind == .image or self.kind == .source) {
+                     self.startImageUpdate();
+                 } else {
+                     self.startDownload();
+@@ -1150,13 +1153,17 @@ fn subText(self: *Page, buf: []u8) []const u8 {
+         .never => "Event Horizon hasn't looked for updates yet.",
+         .checking => "This only takes a moment.",
+         .uptodate => "You're on the latest release.",
+-        .available => if (self.kind == .image)
++        .available => if (self.kind == .source)
++            fmt(buf, "Event Horizon {s} is out. Build & install compiles it from git.cafe and installs it with pkexec.", .{self.latest()})
++        else if (self.kind == .image)
+             fmt(buf, "Event Horizon {s} is out. Updating installs the newest system image.", .{self.latest()})
+         else
+             fmt(buf, "Event Horizon {s} is ready to download.", .{self.latest()}),
+         .downloading => "You can keep using your desktop while this runs.",
+         .ready => "Download verified. Installing needs your password.",
+-        .installing => if (self.kind == .image)
++        .installing => if (self.kind == .source)
++            "Building from git.cafe, then installing with pkexec. This takes a few minutes."
++        else if (self.kind == .image)
+             "Waiting for authentication, then downloading the new image."
+         else
+             "Waiting for authentication, then replacing files.",
+@@ -1198,7 +1205,7 @@ fn primaryLabel(self: *Page, buf: []u8) []const u8 {
+         .never => "Check now",
+         .checking => "Checking...",
+         .uptodate => "Check again",
+-        .available => if (self.kind == .image) "Update system" else fmt(buf, "Download \u{00B7} {d:.1} MB", .{
++        .available => if (self.kind == .source) "Build & install" else if (self.kind == .image) "Update system" else fmt(buf, "Download \u{00B7} {d:.1} MB", .{
+             @as(f64, @floatFromInt(self.asset_size)) / (1024.0 * 1024.0),
+         }),
+         .downloading => "Downloading...",

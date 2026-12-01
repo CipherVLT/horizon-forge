@@ -1,6 +1,6 @@
 description: >
-  ryzendew Event Horizon (Zig rewrite), built from the newest upstream
-  release (build_files/event-horizon.ref: release) with the Zig version that
+  ryzendew Event Horizon (Zig rewrite), built from upstream main on
+  git.cafe (build_files/event-horizon.ref: main) with the Zig version that
   release asks for, for x86-64-v2 (portable, not tuned for the build
   machine), toolchain kept out of the final image.
 
