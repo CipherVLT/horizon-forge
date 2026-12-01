@@ -1,0 +1,26 @@
+name: Probe git.cafe (temporary)
+on:
+  push:
+    branches: [tmp/upstream-patch-check]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Probe
+        run: |
+          set -x
+          for u in https://git.cafe/event-horizon-desktop-environment/event-horizon.git https://git.cafe/event-horizon-desktop-environment/event-horizon; do
+            git ls-remote "$u" 2>&1 | head -40 && break
+          done
+          git clone -q --depth 30 https://git.cafe/event-horizon-desktop-environment/event-horizon.git eh || exit 1
+          cd eh
+          git log --format='%h %ad %an %s' --date=iso -30
+          echo "VERSION: $(sed -n 's/^pub const string = "\(.*\)";/\1/p' src/version.zig)"
+          grep -n minimum_zig_version build.zig.zon
+          git submodule status || true
+          cat .gitmodules 2>/dev/null
+          grep -nE 'api.github.com|github.com/|git.cafe|releases' src/ux/settings2/updater_service.zig | head -20
+          curl -sS -m 30 https://git.cafe/api/v1/repos/event-horizon-desktop-environment/event-horizon/releases?limit=5 | head -c 3000; echo
+          curl -sS -m 30 https://git.cafe/api/v1/version; echo
