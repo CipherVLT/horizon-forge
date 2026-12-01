@@ -211,9 +211,9 @@ Use `rpm-ostree upgrade` rather than `sudo bootc upgrade`: once you've installed
 
 ### Event Horizon updates
 
-Bazzite Horizon follows [Event Horizon's releases](https://git.cafe/event-horizon-desktop-environment/event-horizon) (on git.cafe since it left GitHub): every daily image build uses the newest release, so a new Event Horizon version reaches you within about a day.
+Bazzite Horizon follows [Event Horizon's releases](https://git.cafe/event-horizon-desktop-environment/event-horizon) (on git.cafe since it left GitHub): every daily image build uses the newest code on Event Horizon's `main` branch, so each fix and feature reaches you within about a day, without waiting for a tagged release.
 
-You can also update from the shell: **Settings → Updates**. **Check now** asks git.cafe for the newest release tag. If it's newer than yours, **Update system** runs `pkexec rpm-ostree upgrade` (you enter your password) to download the newest image, and **Reboot now** starts it. If the release is out but today's image hasn't been built yet, the page says so; try again later. Auto-check repeats the check while the Updates page is open.
+You can also update from the shell: **Settings → Updates**. **Check now** compares the Event Horizon commit you're running with the newest one on git.cafe. If it's newer than yours, **Update system** runs `pkexec rpm-ostree upgrade` (you enter your password) to download the newest image, and **Reboot now** starts it. If the release is out but today's image hasn't been built yet, the page says so; try again later. Auto-check repeats the check while the Updates page is open.
 
 If an update ever misbehaves, pick the previous entry in the boot menu, or run `sudo bootc rollback` and reboot.
 
