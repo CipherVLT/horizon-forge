@@ -2,7 +2,8 @@
 # Compile Event Horizon (the Zig rewrite) and stage it under /ehroot.
 # The final image copies /ehroot and does not keep this toolchain.
 #
-# Upstream: https://github.com/Event-Horizon-desktop-environment/Event-Horizon
+# Upstream: https://git.cafe/event-horizon-desktop-environment/event-horizon
+# (moved from GitHub, which no longer has it, in late November 2026)
 # (MIT). The earlier C++/Meson repository (Event-Horizon-Shell) is gone; the
 # Zig tree replaced it.
 #
@@ -19,7 +20,7 @@ set -eoux pipefail
 # Show the failing line on the GitHub run page (as an annotation).
 trap 'echo "::error title=build-event-horizon.sh::line ${LINENO}: ${BASH_COMMAND}"' ERR
 
-EH_REPO="${EH_REPO:-https://github.com/Event-Horizon-desktop-environment/Event-Horizon.git}"
+EH_REPO="${EH_REPO:-https://git.cafe/event-horizon-desktop-environment/event-horizon.git}"
 EH_PIN="$(tr -d '[:space:]' < /ctx/event-horizon.ref)"
 EH_CPU=x86_64_v2
 # ReleaseFast like upstream's build.sh. ReleaseSafe also builds (see the
@@ -45,7 +46,7 @@ git -C "${src}" submodule update --init --recursive --depth 1
 EH_COMMIT=$(git -C "${src}" rev-parse HEAD)
 
 cd "${src}"
-# The Updates page compares src/version.zig with the newest GitHub release,
+# The Updates page compares src/version.zig with the newest release tag,
 # so a release build must carry that release's version.
 eh_version=$(sed -n 's/^pub const string = "\(.*\)";/\1/p' src/version.zig)
 echo "Event Horizon ${EH_REF} (${EH_COMMIT}), version.zig ${eh_version}"
@@ -265,9 +266,15 @@ PY
 # `pkexec dnf install`, which cannot work on a read-only /usr. With this
 # patch (written to send upstream), an ostree system stages the newest image
 # with `pkexec rpm-ostree upgrade` and the page offers a reboot. Checking
-# GitHub releases and showing the notes work as upstream.
+# releases works as upstream.
 git apply --check /ctx/patches/eh-updater-image-systems.patch
 git apply /ctx/patches/eh-updater-image-systems.patch
+# The updater asked GitHub's release API; Event Horizon is on git.cafe now,
+# which has no release API. Check its release tags instead (the same request
+# `git ls-remote` makes) and link the git.cafe page.
+git apply --check /ctx/patches/eh-updater-git-cafe.patch
+git apply /ctx/patches/eh-updater-git-cafe.patch
+echo "horizon-forge: Updates page checks git.cafe release tags"
 echo "horizon-forge: Updates page installs on image systems with pkexec rpm-ostree upgrade"
 
 # Compiler errors as GitHub annotations, so they show on the run page.

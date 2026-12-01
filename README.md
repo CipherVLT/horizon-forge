@@ -1,6 +1,6 @@
 # Bazzite Horizon
 
-**[Bazzite](https://bazzite.gg) with the [Event Horizon](https://github.com/Event-Horizon-desktop-environment/Event-Horizon) shell, on Hyprland or Mango.**
+**[Bazzite](https://bazzite.gg) with the [Event Horizon](https://git.cafe/event-horizon-desktop-environment/event-horizon) shell, on Hyprland or Mango.**
 
 Bazzite Horizon is a **gaming-first, lightweight Bazzite with more freedom**, for gamers and creators on **laptops, HTPCs and desktops**:
 
@@ -211,9 +211,9 @@ Use `rpm-ostree upgrade` rather than `sudo bootc upgrade`: once you've installed
 
 ### Event Horizon updates
 
-Bazzite Horizon follows [Event Horizon's releases](https://github.com/Event-Horizon-desktop-environment/Event-Horizon/releases): every daily image build uses the newest release, so a new Event Horizon version reaches you within about a day.
+Bazzite Horizon follows [Event Horizon's releases](https://git.cafe/event-horizon-desktop-environment/event-horizon) (on git.cafe since it left GitHub): every daily image build uses the newest release, so a new Event Horizon version reaches you within about a day.
 
-You can also update from the shell: **Settings → Updates**. **Check now** asks GitHub for the newest release and shows its notes. If it's newer than yours, **Update system** runs `pkexec rpm-ostree upgrade` (you enter your password) to download the newest image, and **Reboot now** starts it. If the release is out but today's image hasn't been built yet, the page says so; try again later. Auto-check repeats the check while the Updates page is open.
+You can also update from the shell: **Settings → Updates**. **Check now** asks git.cafe for the newest release tag. If it's newer than yours, **Update system** runs `pkexec rpm-ostree upgrade` (you enter your password) to download the newest image, and **Reboot now** starts it. If the release is out but today's image hasn't been built yet, the page says so; try again later. Auto-check repeats the check while the Updates page is open.
 
 If an update ever misbehaves, pick the previous entry in the boot menu, or run `sudo bootc rollback` and reboot.
 
@@ -239,7 +239,7 @@ The [image-template README](https://github.com/ublue-os/image-template#readme) c
 ## Credits
 
 - [Bazzite](https://github.com/ublue-os/bazzite) and [Universal Blue](https://universal-blue.org): the base system and the [image template](https://github.com/ublue-os/image-template) this repo started from
-- [Event Horizon](https://github.com/Event-Horizon-desktop-environment/Event-Horizon) by Ryzendrew: the desktop shell (Zig rewrite)
+- [Event Horizon](https://git.cafe/event-horizon-desktop-environment/event-horizon) by Ryzendrew: the desktop shell (Zig rewrite)
 - [Hyprland](https://hypr.land) and [Mango](https://github.com/mangowm/mango): the compositors
 - [fuzzel](https://codeberg.org/dnkl/fuzzel), [nwg-drawer](https://github.com/nwg-piotr/nwg-drawer) and [swaylock](https://github.com/swaywm/swaylock): the launcher, app grid and lock screen
 - [Strata](https://github.com/lgse/strata) by lgse: the file manager
