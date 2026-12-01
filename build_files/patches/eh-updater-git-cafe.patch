@@ -1,0 +1,171 @@
+diff --git a/src/ux/settings2/updater_service.zig b/src/ux/settings2/updater_service.zig
+index 0ec0de0..7569e73 100644
+--- a/src/ux/settings2/updater_service.zig
++++ b/src/ux/settings2/updater_service.zig
+@@ -34,10 +34,14 @@ const c = @import("c_pthread");
+ const bing = @import("../../services/bing.zig");
+ const version = @import("../../version.zig");
+ 
+-/// The API endpoint the check uses. The HTML links the user at `releases_page`
+-/// when they want to read a release on the web.
+-pub const releases_api = "https://api.github.com/repos/Event-Horizon-desktop-environment/Event-Horizon/releases/latest";
+-pub const releases_page = "https://github.com/Event-Horizon-desktop-environment/Event-Horizon/releases";
++/// Event Horizon moved from GitHub to git.cafe, which has no release API.
++/// The check reads the repository's tags instead, over git's own HTTP
++/// protocol (the same request `git ls-remote` makes), and takes the highest
++/// x.y.z tag as the latest release. `releases_page` is opened on the web.
++pub const tags_url = "https://git.cafe/event-horizon-desktop-environment/event-horizon.git/info/refs?service=git-upload-pack";
++pub const releases_page = "https://git.cafe/event-horizon-desktop-environment/event-horizon";
++/// The ref advertisement of a repository with a few hundred refs.
++pub const refs_max: usize = 1 << 20;
+ 
+ /// The release document is a few kilobytes; the cap only exists so a hijacked
+ /// URL cannot exhaust the heap.
+@@ -248,6 +252,33 @@ fn textField(v: std.json.Value, key: []const u8) []const u8 {
+     return f.string;
+ }
+ 
++/// The highest release tag in a git ref advertisement
++/// (`info/refs?service=git-upload-pack`): pkt-lines of `<sha> refs/tags/<tag>`,
++/// peeled tags ending in `^{}`. Only plain x.y.z tags count as releases.
++pub fn latestTag(adv: []const u8) ?[]const u8 {
++    var best: ?[]const u8 = null;
++    var best_v: Version = .{};
++    var it = std.mem.splitScalar(u8, adv, '\n');
++    while (it.next()) |line| {
++        const at = std.mem.indexOf(u8, line, "refs/tags/") orelse continue;
++        var tag = line[at + "refs/tags/".len ..];
++        if (std.mem.indexOfAny(u8, tag, &[_]u8{ 0, ' ', '^' })) |end| tag = tag[0..end];
++        if (tag.len == 0 or tag.len > version_cap) continue;
++        var dots: usize = 0;
++        var ok = true;
++        for (tag) |ch| {
++            if (ch == '.') dots += 1 else if (!std.ascii.isDigit(ch)) ok = false;
++        }
++        if (!ok or dots != 2) continue;
++        const v = parseVersion(tag) orelse continue;
++        if (best == null or compareVersions(best_v, v) == .lt) {
++            best = tag;
++            best_v = v;
++        }
++    }
++    return best;
++}
++
+ /// Parse the `releases/latest` document into the two things the page needs:
+ /// the tag/body, and the one asset matching `kind`.
+ pub fn parseRelease(alloc: std.mem.Allocator, json_text: []const u8, kind: PackageKind) !struct { release: Release, asset: ?Asset } {
+@@ -655,31 +686,28 @@ pub const Service = struct {
+         var r: CheckResult = .{};
+         setMsg(&r.current, &r.current_len, version.string);
+ 
+-        const body = bing.fetchText(a, self.io, releases_api, release_json_max) catch {
+-            setMsg(&r.err, &r.err_len, "Could not reach api.github.com. Check your connection.");
++        const body = bing.fetchText(a, self.io, tags_url, refs_max) catch {
++            setMsg(&r.err, &r.err_len, "Could not reach git.cafe. Check your connection.");
+             return r;
+         };
+         defer a.free(body);
+ 
+-        const parsed = parseRelease(a, body, pkg) catch {
+-            setMsg(&r.err, &r.err_len, "Could not read the latest release from GitHub.");
++        const tag = latestTag(body) orelse {
++            setMsg(&r.err, &r.err_len, "Could not find a release tag on git.cafe.");
+             return r;
+         };
+-        const rel = parsed.release;
+-        setMsg(&r.latest, &r.latest_len, rel.tagSlice());
+-        setMsg(&r.notes, &r.notes_len, rel.notesSlice());
++        setMsg(&r.latest, &r.latest_len, tag);
++        var nb: [notes_cap]u8 = undefined;
++        const notes: []const u8 = std.fmt.bufPrint(&nb, "Event Horizon {s}. git.cafe has no release notes; Open releases shows the changes on git.cafe.", .{tag}) catch "";
++        setMsg(&r.notes, &r.notes_len, notes);
+ 
+-        if (parsed.asset) |asset| {
+-            r.asset = asset;
+-            r.has_asset = true;
+-        }
+         r.ok = true;
+-        r.has_update = isNewer(version.string, rel.tagSlice());
+-        if (r.has_update and !r.has_asset) {
++        r.has_update = isNewer(version.string, tag);
++        if (r.has_update and !r.has_asset and pkg != .image) {
+             // A newer tag with no package for this distro is still "no
+             // update we can apply", and saying so is better than a download
+             // button that fails.
+-            setMsg(&r.err, &r.err_len, "The release has no package for this system's package manager.");
++            setMsg(&r.err, &r.err_len, "git.cafe publishes no packages to install. Rebuild Event Horizon from source to update.");
+             r.ok = false;
+         }
+         return r;
+@@ -1052,6 +1080,21 @@ test "updater-service: image systems stage with rpm-ostree and spot no-op upgrad
+     try t.expect(got.asset == null);
+ }
+ 
++test "updater-service: latest release tag from a git ref advertisement" {
++    const t = std.testing;
++    const adv = "001e# service=git-upload-pack\n0000" ++
++        "0155" ++ "3c536b3d87a38597b44ad83c05d1abb0c6203ebf HEAD\x00multi_ack side-band-64k\n" ++
++        "003f3c536b3d87a38597b44ad83c05d1abb0c6203ebf refs/heads/main\n" ++
++        "003f55763030a4a2eb0c22379f0b45b443f61a9c92e3 refs/tags/0.1.5\n" ++
++        "003f5322cf7254209a71ade6a950dfda9d45b94be1a7 refs/tags/0.1.7\n" ++
++        "0042aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa refs/tags/0.1.10^{}\n" ++
++        "003fd0d744524ca9adf0cc7de9cd2532e2759acdb215 refs/tags/0.1.6\n" ++
++        "0044bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb refs/tags/nightly-2026\n" ++
++        "0000";
++    try t.expectEqualStrings("0.1.10", latestTag(adv).?);
++    try t.expect(latestTag("0000") == null);
++}
++
+ test "updater-service: install argv names the right package manager" {
+     const t = std.testing;
+     var buf: [8][]const u8 = undefined;
+diff --git a/src/ux/settings2/updater_tab.zig b/src/ux/settings2/updater_tab.zig
+index a083d66..abae464 100644
+--- a/src/ux/settings2/updater_tab.zig
++++ b/src/ux/settings2/updater_tab.zig
+@@ -994,7 +994,7 @@ fn paintPrefs(self: *Page, c: anytype, l: *const Layout, px: f64, py: f64, glass
+         c,
+         @floatFromInt(l.lx),
+         @floatFromInt(l.prefs_top + 52),
+-        "Looks at GitHub releases when the page opens",
++        "Looks at git.cafe releases when the page opens",
+         11,
+         400,
+         t.text_r,
+@@ -1113,7 +1113,7 @@ pub fn paint(
+     // Footer: package format and install path.
+     var foot_buf: [160]u8 = undefined;
+     const pkg_label = self.kind.label();
+-    const foot = fmt(&foot_buf, "{s}   ·   Installs with pkexec   ·   Source GitHub releases", .{pkg_label});
++    const foot = fmt(&foot_buf, "{s}   ·   Installs with pkexec   ·   Source git.cafe releases", .{pkg_label});
+     ui_paint.showText(
+         c,
+         @floatFromInt(l.lx + 4),
+@@ -1134,7 +1134,7 @@ pub fn paint(
+ fn titleText(self: *Page, buf: []u8) []const u8 {
+     return switch (self.state) {
+         .never => "Check for updates",
+-        .checking => "Checking GitHub releases...",
++        .checking => "Checking git.cafe releases...",
+         .uptodate => "Event Horizon is up to date",
+         .available => "Update available",
+         .downloading => fmt(buf, "Downloading {s}", .{self.latest()}),
+@@ -1164,7 +1164,7 @@ fn subText(self: *Page, buf: []u8) []const u8 {
+             "Reboot to start the new system image."
+         else
+             fmt(buf, "Restart the shell to finish applying {s}.", .{self.latest()}),
+-        .failed => "Event Horizon couldn't reach GitHub.",
++        .failed => "Event Horizon couldn't reach git.cafe.",
+     };
+ }
+ 
+@@ -1182,7 +1182,7 @@ fn versionText(self: *Page, buf: []u8) []const u8 {
+ fn metaText(self: *Page, buf: []u8) []const u8 {
+     return switch (self.state) {
+         .never => "Last checked: never",
+-        .checking => "Contacting github.com",
++        .checking => "Contacting git.cafe",
+         .uptodate => "Last checked: just now",
+         .available => "Published release",
+         .downloading => fmt(buf, "{d:.1} MB", .{@as(f64, @floatFromInt(self.total)) / (1024.0 * 1024.0)}),
