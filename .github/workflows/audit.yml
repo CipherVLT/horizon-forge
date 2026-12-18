@@ -7,17 +7,28 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Probe upstream
+      - name: Regenerate patches
         run: |
           git clone --quiet https://git.cafe/event-horizon-desktop-environment/event-horizon.git /tmp/eh
           cd /tmp/eh
+          git config user.email a@b.c; git config user.name x
           P=$GITHUB_WORKSPACE/build_files/patches
-          git apply $P/eh-updater-image-systems.patch && echo IMAGE-SYSTEMS-OK
-          for p in eh-updater-git-cafe eh-updater-follow-main; do
-            echo "#### $p"
-            patch -p1 -F3 --no-backup-if-mismatch < $P/$p.patch || true
-            for r in $(find . -name '*.rej'); do echo "=== REJ $r"; cat $r; done
-          done
-          echo "#### tail of service head"
-          sed -n 28,60p src/ux/settings2/updater_service.zig
-          echo "#### git diff stat"; git status --short
+          mkdir -p /tmp/out
+          git apply $P/eh-updater-image-systems.patch
+          git add -A; git commit -qm s1
+          patch -p1 -F3 --no-backup-if-mismatch < $P/eh-updater-git-cafe.patch
+          git add -A; git diff --cached --binary > /tmp/out/eh-updater-git-cafe.patch; git commit -qm s2
+          patch -p1 -F3 --no-backup-if-mismatch < $P/eh-updater-follow-main.patch
+          git add -A; git diff --cached --binary > /tmp/out/eh-updater-follow-main.patch; git commit -qm s3
+          git ls-files -s src/ux/settings2/build_source.zig
+          # strict re-apply on a fresh checkout
+          rm -rf /tmp/eh2; git clone --quiet https://git.cafe/event-horizon-desktop-environment/event-horizon.git /tmp/eh2
+          cd /tmp/eh2
+          git apply --check $P/eh-updater-image-systems.patch && git apply $P/eh-updater-image-systems.patch
+          git apply --check /tmp/out/eh-updater-git-cafe.patch && git apply /tmp/out/eh-updater-git-cafe.patch
+          git apply --check /tmp/out/eh-updater-follow-main.patch && git apply /tmp/out/eh-updater-follow-main.patch
+          echo STRICT-OK
+      - uses: actions/upload-artifact@v4
+        with:
+          name: patches
+          path: /tmp/out
