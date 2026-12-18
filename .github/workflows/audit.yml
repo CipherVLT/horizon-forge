@@ -28,7 +28,8 @@ jobs:
           git apply --check /tmp/out/eh-updater-git-cafe.patch && git apply /tmp/out/eh-updater-git-cafe.patch
           git apply --check /tmp/out/eh-updater-follow-main.patch && git apply /tmp/out/eh-updater-follow-main.patch
           echo STRICT-OK
-      - uses: actions/upload-artifact@v4
-        with:
-          name: patches
-          path: /tmp/out
+      - name: Print patches
+        run: |
+          for f in eh-updater-git-cafe eh-updater-follow-main; do
+            echo "BEGIN64 $f"; base64 -w 120 /tmp/out/$f.patch; echo "END64 $f"
+          done
