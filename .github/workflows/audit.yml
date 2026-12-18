@@ -9,14 +9,15 @@ jobs:
       - uses: actions/checkout@v4
       - name: Probe upstream
         run: |
-          set -x
           git clone --quiet https://git.cafe/event-horizon-desktop-environment/event-horizon.git /tmp/eh
           cd /tmp/eh
-          git log --oneline -15 --date=short --format='%h %ad %s'
-          git log --oneline -8 --format='%h %s' -- src/ux/settings2/updater_service.zig src/ux/settings2/updater_tab.zig
-          grep -n 'zig_version\|minimum' build.zig.zon
-          wc -l src/ux/settings2/updater_service.zig
-          sed -n 1,90p src/ux/settings2/updater_service.zig
-          grep -n 'git.cafe\|github\|tags_url\|releases_url\|api\.' src/ux/settings2/updater_service.zig | head -40
-          echo ---- patch check
-          for p in $GITHUB_WORKSPACE/build_files/patches/*.patch; do echo "$p"; git apply --check "$p" && git apply "$p" || git apply --check -3 "$p"; done || true
+          P=$GITHUB_WORKSPACE/build_files/patches
+          git apply $P/eh-updater-image-systems.patch && echo IMAGE-SYSTEMS-OK
+          for p in eh-updater-git-cafe eh-updater-follow-main; do
+            echo "#### $p"
+            patch -p1 -F3 --no-backup-if-mismatch < $P/$p.patch || true
+            for r in $(find . -name '*.rej'); do echo "=== REJ $r"; cat $r; done
+          done
+          echo "#### tail of service head"
+          sed -n 28,60p src/ux/settings2/updater_service.zig
+          echo "#### git diff stat"; git status --short
