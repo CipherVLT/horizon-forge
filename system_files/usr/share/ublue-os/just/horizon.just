@@ -10,6 +10,9 @@ horizon-info:
     if [[ -f /usr/share/bazzite-horizon/event-horizon.ref ]]; then
         echo "Event Horizon: $(tr -d '[:space:]' < /usr/share/bazzite-horizon/event-horizon.ref)"
     fi
+    if [[ -f /usr/share/bazzite-horizon/horizon-calculator.ref ]]; then
+        echo "Horizon Calculator: $(tr -d '[:space:]' < /usr/share/bazzite-horizon/horizon-calculator.ref)"
+    fi
     horizon --version
 
 # Install QEMU/KVM virtual machines (virt-manager) system-wide. Reboot after.

@@ -325,3 +325,41 @@ test -x /ehroot/usr/bin/horizon
 install -d /ehroot/usr/share/bazzite-horizon
 printf '%s %s\n' "${EH_REF}" "${EH_COMMIT}" > /ehroot/usr/share/bazzite-horizon/event-horizon.ref
 echo "Staged Event Horizon ${EH_REF} (${EH_COMMIT}): ${binaries[*]}"
+
+# ---------------------------------------------------------------------------
+# Horizon Calculator: the Event Horizon organisation's Zig calculator
+# (https://git.cafe/event-horizon-desktop-environment/horizon-calculator,
+# GPL-3.0). It has no release tags yet, so like Event Horizon it follows main.
+# Event Horizon already themes it. It is optional: if it does not build (for
+# instance after it moves to a newer Zig than the shell), the image is built
+# without it and the run shows a warning instead of failing the shell.
+# ---------------------------------------------------------------------------
+CALC_REPO="https://git.cafe/event-horizon-desktop-environment/horizon-calculator.git"
+build_calculator() {
+    local csrc=/calc-src
+    rm -rf "${csrc}"
+    git clone --depth 1 "${CALC_REPO}" "${csrc}"
+    cd "${csrc}"
+    local commit
+    commit=$(git rev-parse HEAD)
+    "${ZIG}" build "-Doptimize=${EH_OPTIMIZE}" "-Dcpu=${EH_CPU}"
+    "${ZIG}" build test "-Dcpu=${EH_CPU}"
+    test -x zig-out/bin/horizon-calc
+    install -Dm755 zig-out/bin/horizon-calc /ehroot/usr/bin/horizon-calc
+    [[ -x zig-out/bin/horizon-calc-cli ]] && install -Dm755 zig-out/bin/horizon-calc-cli /ehroot/usr/bin/horizon-calc-cli
+    install -Dm644 packaging/horizon-calculator.desktop /ehroot/usr/share/applications/horizon-calculator.desktop
+    install -Dm644 packaging/Horizon-Calculator.svg /ehroot/usr/share/icons/hicolor/scalable/apps/horizon-calculator.svg
+    printf 'main %s\n' "${commit}" > /ehroot/usr/share/bazzite-horizon/horizon-calculator.ref
+    echo "Staged Horizon Calculator ${commit}"
+}
+export ZIG EH_OPTIMIZE EH_CPU CALC_REPO
+# A separate shell: `set -e` is ignored inside a function run in an `if`.
+if bash -euxo pipefail -c "$(declare -f build_calculator); build_calculator"; then
+    :
+else
+    echo "::warning title=Horizon Calculator::did not build; the image ships without it"
+    rm -f /ehroot/usr/bin/horizon-calc /ehroot/usr/bin/horizon-calc-cli \
+        /ehroot/usr/share/applications/horizon-calculator.desktop \
+        /ehroot/usr/share/icons/hicolor/scalable/apps/horizon-calculator.svg \
+        /ehroot/usr/share/bazzite-horizon/horizon-calculator.ref
+fi
