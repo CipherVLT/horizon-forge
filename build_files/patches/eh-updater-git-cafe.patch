@@ -1,10 +1,10 @@
 diff --git a/src/ux/settings2/updater_service.zig b/src/ux/settings2/updater_service.zig
-index 0ec0de0..7569e73 100644
+index 1474823..d01f6c1 100644
 --- a/src/ux/settings2/updater_service.zig
 +++ b/src/ux/settings2/updater_service.zig
-@@ -34,10 +34,14 @@ const c = @import("c_pthread");
- const bing = @import("../../services/bing.zig");
- const version = @import("../../version.zig");
+@@ -42,10 +42,14 @@ const build_opts = @import("eh_build_options");
+ /// `downloadAsync`, `installAsync`) is a no-op that returns false.
+ pub const disabled: bool = build_opts.disable_updater;
  
 -/// The API endpoint the check uses. The HTML links the user at `releases_page`
 -/// when they want to read a release on the web.
@@ -21,7 +21,7 @@ index 0ec0de0..7569e73 100644
  
  /// The release document is a few kilobytes; the cap only exists so a hijacked
  /// URL cannot exhaust the heap.
-@@ -248,6 +252,33 @@ fn textField(v: std.json.Value, key: []const u8) []const u8 {
+@@ -256,6 +260,33 @@ fn textField(v: std.json.Value, key: []const u8) []const u8 {
      return f.string;
  }
  
@@ -55,7 +55,7 @@ index 0ec0de0..7569e73 100644
  /// Parse the `releases/latest` document into the two things the page needs:
  /// the tag/body, and the one asset matching `kind`.
  pub fn parseRelease(alloc: std.mem.Allocator, json_text: []const u8, kind: PackageKind) !struct { release: Release, asset: ?Asset } {
-@@ -655,31 +686,28 @@ pub const Service = struct {
+@@ -681,31 +712,28 @@ pub const Service = struct {
          var r: CheckResult = .{};
          setMsg(&r.current, &r.current_len, version.string);
  
@@ -98,7 +98,7 @@ index 0ec0de0..7569e73 100644
              r.ok = false;
          }
          return r;
-@@ -1052,6 +1080,21 @@ test "updater-service: image systems stage with rpm-ostree and spot no-op upgrad
+@@ -1078,6 +1106,21 @@ test "updater-service: image systems stage with rpm-ostree and spot no-op upgrad
      try t.expect(got.asset == null);
  }
  

@@ -111,7 +111,13 @@ jobs:
           repo="${BASE_TAG%:*}"
           ref="${repo}@${digest}"
           work=$(mktemp -d)
-          "${RUNNER_TEMP}/cosign2/cosign" download signature "${ref}" > "${work}/sigs.jsonl"
+          # ghcr.io sometimes answers TOOMANYREQUESTS on shared runners; the
+          # signatures are still checked below, so only the download retries.
+          for attempt in 1 2 3 4 5; do
+            "${RUNNER_TEMP}/cosign2/cosign" download signature "${ref}" > "${work}/sigs.jsonl" && break
+            (( attempt == 5 )) && { echo "::error title=Bazzite base::could not download the signature after ${attempt} tries"; exit 1; }
+            sleep $((attempt * 15))
+          done
           ok=0
           n=0
           while IFS= read -r line; do
