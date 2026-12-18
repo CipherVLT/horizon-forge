@@ -1,0 +1,22 @@
+name: audit
+on:
+  push:
+    branches: [tmp/eh-drift-probe]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probe upstream
+        run: |
+          set -x
+          git clone --quiet https://git.cafe/event-horizon-desktop-environment/event-horizon.git /tmp/eh
+          cd /tmp/eh
+          git log --oneline -15 --date=short --format='%h %ad %s'
+          git log --oneline -8 --format='%h %s' -- src/ux/settings2/updater_service.zig src/ux/settings2/updater_tab.zig
+          grep -n 'zig_version\|minimum' build.zig.zon
+          wc -l src/ux/settings2/updater_service.zig
+          sed -n 1,90p src/ux/settings2/updater_service.zig
+          grep -n 'git.cafe\|github\|tags_url\|releases_url\|api\.' src/ux/settings2/updater_service.zig | head -40
+          echo ---- patch check
+          for p in $GITHUB_WORKSPACE/build_files/patches/*.patch; do echo "$p"; git apply --check "$p" && git apply "$p" || git apply --check -3 "$p"; done || true
