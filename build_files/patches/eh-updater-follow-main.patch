@@ -10,18 +10,18 @@ index 0000000..d3956f5
 +//! Empty: compare release tags only.
 +pub const commit: []const u8 = "";
 diff --git a/src/ux/settings2/updater_service.zig b/src/ux/settings2/updater_service.zig
-index 7569e73..1a87fce 100644
+index d01f6c1..51ebae9 100644
 --- a/src/ux/settings2/updater_service.zig
 +++ b/src/ux/settings2/updater_service.zig
 @@ -33,6 +33,7 @@ const linux = std.os.linux;
  const c = @import("c_pthread");
  const bing = @import("../../services/bing.zig");
- const version = @import("../../version.zig");
+ const color_refresh = @import("../../color/refresh.zig");
 +const build_source = @import("build_source.zig");
+ const version = @import("../../version.zig");
+ const build_opts = @import("eh_build_options");
  
- /// Event Horizon moved from GitHub to git.cafe, which has no release API.
- /// The check reads the repository's tags instead, over git's own HTTP
-@@ -64,6 +65,9 @@ pub const PackageKind = enum {
+@@ -72,6 +73,9 @@ pub const PackageKind = enum {
      rpm,
      /// An ostree system: Event Horizon ships inside the system image.
      image,
@@ -31,7 +31,7 @@ index 7569e73..1a87fce 100644
  
      /// The word the page's footer and status text use.
      pub fn label(self: PackageKind) []const u8 {
-@@ -72,6 +76,7 @@ pub const PackageKind = enum {
+@@ -80,6 +84,7 @@ pub const PackageKind = enum {
              .deb => "Debian package (.deb)",
              .rpm => "RPM package (.rpm)",
              .image => "System image (rpm-ostree)",
@@ -39,7 +39,7 @@ index 7569e73..1a87fce 100644
          };
      }
  
-@@ -81,6 +86,7 @@ pub const PackageKind = enum {
+@@ -89,6 +94,7 @@ pub const PackageKind = enum {
              .deb => "apt",
              .rpm => "dnf",
              .image => "rpm-ostree",
@@ -47,7 +47,7 @@ index 7569e73..1a87fce 100644
          };
      }
  };
-@@ -185,6 +191,15 @@ pub fn packageKindFromOsRelease(text: []const u8) PackageKind {
+@@ -193,6 +199,15 @@ pub fn packageKindFromOsRelease(text: []const u8) PackageKind {
      return .deb;
  }
  
@@ -63,7 +63,7 @@ index 7569e73..1a87fce 100644
  /// Read `/etc/os-release` (falling back to `/usr/lib/os-release`) and map it.
  /// A booted ostree system (`/run/ostree-booted`) updates as an image.
  pub fn detectKind(io: std.Io, alloc: std.mem.Allocator) PackageKind {
-@@ -193,6 +208,13 @@ pub fn detectKind(io: std.Io, alloc: std.mem.Allocator) PackageKind {
+@@ -201,6 +216,13 @@ pub fn detectKind(io: std.Io, alloc: std.mem.Allocator) PackageKind {
          alloc.free(marker);
          return .image;
      } else |_| {}
@@ -77,7 +77,7 @@ index 7569e73..1a87fce 100644
      const paths = [_][]const u8{ "/etc/os-release", "/usr/lib/os-release" };
      for (paths) |p| {
          if (cwd.readFileAlloc(io, p, alloc, .limited(1 << 16))) |text| {
-@@ -252,6 +274,25 @@ fn textField(v: std.json.Value, key: []const u8) []const u8 {
+@@ -260,6 +282,25 @@ fn textField(v: std.json.Value, key: []const u8) []const u8 {
      return f.string;
  }
  
@@ -103,7 +103,7 @@ index 7569e73..1a87fce 100644
  /// The highest release tag in a git ref advertisement
  /// (`info/refs?service=git-upload-pack`): pkt-lines of `<sha> refs/tags/<tag>`,
  /// peeled tags ending in `^{}`. Only plain x.y.z tags count as releases.
-@@ -371,6 +412,11 @@ pub fn installArgv(kind: PackageKind, path: []const u8, buf: *[8][]const u8) []c
+@@ -379,6 +420,11 @@ pub fn installArgv(kind: PackageKind, path: []const u8, buf: *[8][]const u8) []c
              buf[4] = path;
              return buf[0..5];
          },
@@ -115,7 +115,7 @@ index 7569e73..1a87fce 100644
          .image => {
              // Stage the newest system image; it applies at the next boot.
              buf[0] = "pkexec";
-@@ -703,7 +749,21 @@ pub const Service = struct {
+@@ -729,7 +775,21 @@ pub const Service = struct {
  
          r.ok = true;
          r.has_update = isNewer(version.string, tag);
@@ -138,7 +138,7 @@ index 7569e73..1a87fce 100644
              // A newer tag with no package for this distro is still "no
              // update we can apply", and saying so is better than a download
              // button that fails.
-@@ -1080,6 +1140,25 @@ test "updater-service: image systems stage with rpm-ostree and spot no-op upgrad
+@@ -1106,6 +1166,25 @@ test "updater-service: image systems stage with rpm-ostree and spot no-op upgrad
      try t.expect(got.asset == null);
  }
  
