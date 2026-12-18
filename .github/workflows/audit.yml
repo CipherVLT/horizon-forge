@@ -1,0 +1,31 @@
+name: audit
+on:
+  push:
+    branches: [tmp/eh-org-probe]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Org repos
+        run: |
+          O=https://git.cafe/event-horizon-desktop-environment
+          curl -fsSL "$O" -o /tmp/org.html || true
+          grep -o 'event-horizon-desktop-environment/[A-Za-z0-9._-]*' /tmp/org.html | sort -u
+          for page in 2 3; do curl -fsSL "$O?page=$page" 2>/dev/null | grep -o 'event-horizon-desktop-environment/[A-Za-z0-9._-]*' | sort -u; done | sort -u
+      - name: Clone and describe
+        run: |
+          O=https://git.cafe/event-horizon-desktop-environment
+          for r in $(grep -o 'event-horizon-desktop-environment/[A-Za-z0-9._-]*' /tmp/org.html | sort -u | cut -d/ -f2 | grep -v '^$'); do
+            echo; echo "################ $r"
+            git clone --quiet --depth 50 "$O/$r.git" /tmp/r/$r 2>&1 | tail -1 || continue
+            cd /tmp/r/$r || continue
+            git fetch -q --tags --depth 1 2>/dev/null
+            echo "-- tags: $(git tag | tr '\n' ' ')"
+            git log -3 --format='%h %ad %s' --date=short
+            echo "-- files"; git ls-files | head -40; echo "(total $(git ls-files | wc -l))"
+            echo "-- licence: $(ls | grep -i licen | head -2 | tr '\n' ' ') $(head -3 LICENSE* 2>/dev/null | head -2 | tr '\n' ' ')"
+            echo "-- zig: $(grep -h minimum_zig build.zig.zon 2>/dev/null)"
+            echo "-- README"; sed -n 1,45p README.md 2>/dev/null | cut -c1-200
+            echo "-- desktop/dbus/mime"; git ls-files | grep -iE '\.desktop$|\.service$|\.xml$|mime|dbus' | head
+            cd /tmp
+          done
