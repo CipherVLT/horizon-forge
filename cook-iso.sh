@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Cook an Anaconda ISO on this computer.
-# Usage: cook-iso.sh <amd|nvidia> [build|pull]
+# Usage: cook-iso.sh <amd|nvidia>  (builds the Mango edition) [build|pull]
 #
 # Does not start from a Bazzite ISO. `build` compiles the container here.
 # `pull` uses the tag already published to ghcr.io. Either way the ISO's
@@ -15,11 +15,11 @@ mode=${2:-build}
 
 case "$variant" in
     nvidia | nvidia-open)
-        name=bazzite-horizon-nvidia
+        name=bazzite-horizon-mango-nvidia
         base=ghcr.io/ublue-os/bazzite-nvidia-open:stable
         ;;
     amd | intel | amd-intel)
-        name=bazzite-horizon
+        name=bazzite-horizon-mango
         base=ghcr.io/ublue-os/bazzite:stable
         ;;
     *)

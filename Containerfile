@@ -6,7 +6,7 @@
 # has separate KDE and GNOME images).
 
 ARG BASE_IMAGE=ghcr.io/ublue-os/bazzite:stable
-ARG DESKTOP=hyprland
+ARG DESKTOP=mango
 
 FROM scratch AS ctx
 COPY build_files /

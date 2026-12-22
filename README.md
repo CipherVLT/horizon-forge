@@ -1,6 +1,6 @@
 # Bazzite Horizon
 
-**[Bazzite](https://bazzite.gg) with the [Event Horizon](https://git.cafe/event-horizon-desktop-environment/event-horizon) shell, on Hyprland or Mango.**
+**[Bazzite](https://bazzite.gg) with the [Event Horizon](https://git.cafe/event-horizon-desktop-environment/event-horizon) shell, on Mango.**
 
 Bazzite Horizon is a **gaming-first, lightweight Bazzite with more freedom**, for gamers and creators on **laptops, HTPCs and desktops**:
 
@@ -30,12 +30,14 @@ Bazzite's foundation stays: Steam, Gamescope, the BORE-scheduled kernel, drivers
 
 ## Pick your image
 
-Like Bazzite's KDE and GNOME editions, each image has one desktop: Event Horizon on **Hyprland** or on **Mango**. Both have the same shell, shortcuts, launcher and colors. Hyprland has more effects and options; Mango is a smaller, lighter compositor.
+Each image has one desktop: Event Horizon on the **Mango** compositor, a small, lightweight one. There is one image for each kind of graphics card.
 
-| Your graphics | Hyprland edition | Mango edition | Based on |
-| --- | --- | --- | --- |
-| **AMD** or **Intel** | `bazzite-horizon` | `bazzite-horizon-mango` | `bazzite:stable` (Bazzite 45, Fedora 45) |
-| **NVIDIA** GTX 16 / RTX 20 series and newer, including laptops with Intel + NVIDIA | `bazzite-horizon-nvidia` | `bazzite-horizon-mango-nvidia` | `bazzite-nvidia-open:stable` (Bazzite 45, Fedora 45) |
+| Your graphics | Image | Based on |
+| --- | --- | --- |
+| **AMD** or **Intel** | `bazzite-horizon-mango` | `bazzite:stable` (Bazzite 45, Fedora 45) |
+| **NVIDIA** GTX 16 / RTX 20 series and newer, including laptops with Intel + NVIDIA | `bazzite-horizon-mango-nvidia` | `bazzite-nvidia-open:stable` (Bazzite 45, Fedora 45) |
+
+The earlier Hyprland editions (`bazzite-horizon` and `bazzite-horizon-nvidia`) were dropped in December 2026 and no longer get updates. If you still have one installed, move to Mango with `sudo bootc switch ghcr.io/ciphervlt/bazzite-horizon-mango:45` (or `...-mango-nvidia:45`) and reboot; your home folder stays as it is.
 
 An install from the ISO follows the image's **`45` tag**: it gets every Bazzite 45 update, and stays on Bazzite 45 until you switch it yourself, even after a newer Fedora release comes out. To change edition later without reinstalling: `sudo bootc switch ghcr.io/ciphervlt/<image>:45` and reboot. Your home folder stays as it is.
 
@@ -54,20 +56,20 @@ Bazzite Horizon is installed from its ISO.
 **1. Download the ISO**
 
 1. Open **[Actions → Build disk images](https://github.com/CipherVLT/horizon-forge/actions/workflows/build-disk.yml)** and click the most recent run with a green check.
-2. Under **Artifacts**, download the one for your edition and graphics (about 7 GB), for example `anaconda-iso-bazzite-horizon-<date>` (Hyprland, AMD/Intel) or `anaconda-iso-bazzite-horizon-mango-nvidia-<date>` (Mango, NVIDIA). You need to be signed in to GitHub, and artifacts expire after 90 days.
-3. Unzip it. The installer is named after the image and its build date, for example `bazzite-horizon-nvidia-20261024.iso`.
+2. Under **Artifacts**, download the one for your edition and graphics (about 7 GB), for example `anaconda-iso-bazzite-horizon-mango-<date>` (AMD/Intel) or `anaconda-iso-bazzite-horizon-mango-nvidia-<date>` (NVIDIA). You need to be signed in to GitHub, and artifacts expire after 90 days.
+3. Unzip it. The installer is named after the image and its build date, for example `bazzite-horizon-mango-nvidia-20261024.iso`.
 4. Check it. In the unzipped folder:
 
    ```bash
-   sha256sum -c bazzite-horizon-nvidia-20261024.iso.sha256
+   sha256sum -c bazzite-horizon-mango-nvidia-20261024.iso.sha256
    ```
 
    `OK` means the ISO arrived intact. If a `.sha256.sig` file is next to it, also check that the checksum came from this repository (with [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) and this repo's `cosign.pub`):
 
    ```bash
    cosign verify-blob --key cosign.pub --insecure-ignore-tlog=true \
-     --signature bazzite-horizon-nvidia-20261024.iso.sha256.sig \
-     bazzite-horizon-nvidia-20261024.iso.sha256
+     --signature bazzite-horizon-mango-nvidia-20261024.iso.sha256.sig \
+     bazzite-horizon-mango-nvidia-20261024.iso.sha256
    ```
 
    `Verified OK` means it did.
@@ -77,7 +79,7 @@ Bazzite Horizon is installed from its ISO.
 Use [Fedora Media Writer](https://fedoraproject.org/workstation/download) or [balenaEtcher](https://etcher.balena.io). On Linux you can also use `dd`; check the device name with `lsblk` first, because this erases it:
 
 ```bash
-sudo dd if=bazzite-horizon-nvidia-20261024.iso of=/dev/sdX bs=4M conv=fsync status=progress
+sudo dd if=bazzite-horizon-mango-nvidia-20261024.iso of=/dev/sdX bs=4M conv=fsync status=progress
 ```
 
 **3. Prepare the computer**
