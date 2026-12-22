@@ -231,14 +231,23 @@ install_app() {
     # Fedora Multimedia is enabled for OBS, so it links the full-codec FFmpeg
     # Bazzite already ships instead of pulling Fedora's ffmpeg-free.
     # Fedora's mirror list times out now and then; try three times.
-    local try ok=0
-    for try in 1 2 3; do
-        if dnf5 install -y --enable-repo=terra --enable-repo='*fedora-multimedia*' "${pkg}" >"${log}" 2>&1; then
+    # negativo17.org (the Multimedia repo's host) has had outages of several
+    # minutes, which failed the daily build once. So: keep trying for roughly
+    # ten minutes; the last two tries carry on without that repo if it is
+    # still unreachable. The full-codec FFmpeg is already installed in the
+    # base image, so nothing needs it for these packages.
+    local try ok=0 extra=()
+    for try in 1 2 3 4 5; do
+        if (( try >= 4 )); then
+            extra=(--setopt='*fedora-multimedia*.skip_if_unavailable=1')
+            echo "::warning title=apps.list::Fedora Multimedia repo unreachable; installing ${pkg} without it"
+        fi
+        if dnf5 install -y --enable-repo=terra --enable-repo='*fedora-multimedia*' "${extra[@]}" "${pkg}" >"${log}" 2>&1; then
             ok=1
             break
         fi
         echo "apps: ${pkg} attempt ${try} failed, retrying"
-        sleep $((try * 20))
+        (( try < 5 )) && sleep $((try * 60))
     done
     if (( ! ok )); then
         cat "${log}"
