@@ -7,11 +7,9 @@ on:
       variant:
         description: "Which image to install from the ISO"
         required: true
-        default: bazzite-horizon
+        default: bazzite-horizon-mango
         type: choice
         options:
-          - bazzite-horizon
-          - bazzite-horizon-nvidia
           - bazzite-horizon-mango
           - bazzite-horizon-mango-nvidia
       upload-to-s3:
@@ -69,7 +67,7 @@ jobs:
           DISK_TYPE=$(echo "${{ matrix.disk-type }}" | tr ' ' '-')
           # Lowercase the image uri
           echo "IMAGE_REGISTRY=${IMAGE_REGISTRY,,}" >> ${GITHUB_ENV}
-          echo "IMAGE_NAME=${{ inputs.variant || 'bazzite-horizon' }}" >> ${GITHUB_ENV}
+          echo "IMAGE_NAME=${{ inputs.variant || 'bazzite-horizon-mango' }}" >> ${GITHUB_ENV}
           echo "DISK_TYPE=${DISK_TYPE}" >> ${GITHUB_ENV}
           echo "USER_UID=${USER_UID}" >> ${GITHUB_ENV}
           echo "USER_GID=${USER_GID}" >> ${GITHUB_ENV}

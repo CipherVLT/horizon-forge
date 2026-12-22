@@ -29,12 +29,9 @@ jobs:
       matrix:
         include:
           # One compositor per image, like Bazzite's KDE and GNOME images.
-          - image_name: bazzite-horizon
-            base_image: ghcr.io/ublue-os/bazzite:stable
-            desktop: hyprland
-          - image_name: bazzite-horizon-nvidia
-            base_image: ghcr.io/ublue-os/bazzite-nvidia-open:stable
-            desktop: hyprland
+          # (The two Hyprland editions, bazzite-horizon and
+          # bazzite-horizon-nvidia, were dropped in December 2026. The
+          # Hyprland session code is still in the repo.)
           - image_name: bazzite-horizon-mango
             base_image: ghcr.io/ublue-os/bazzite:stable
             desktop: mango
